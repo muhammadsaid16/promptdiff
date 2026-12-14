@@ -42,13 +42,34 @@ npm run test:e2e
 npx wrangler deploy
 ```
 
-Wrangler prints the real HTTPS address, shaped like `https://promptdiff-studio.<your-workers-subdomain>.workers.dev`. The account subdomain is assigned in Cloudflare; this repository does not assume one. Confirm the selected account and that the Worker name is available or belongs to this project before deploying. Keep that Worker name and account unchanged across releases. `npm run deploy` is a convenience command that builds and deploys; it does not replace the release checks. `npm run preview:workers` serves an existing build through Wrangler over local HTTPS using a development certificate.
+Wrangler prints the real HTTPS address, shaped like `https://promptdiff-studio.<your-workers-subdomain>.workers.dev`. The account subdomain is assigned in Cloudflare; this repository does not assume one. Confirm the selected account and that the Worker name is available or belongs to this project before deploying. Keep that Worker name and account unchanged across releases. `npm run deploy` runs formatting, TypeScript, unit/storage tests, a fresh build, asset validation, and a Wrangler dry run before deploying. Run the browser suite as part of release verification. `npm run deploy:artifact` validates and deploys an already built artifact without rebuilding it. `npm run preview:workers` serves an existing build through Wrangler over local HTTPS using a development certificate.
 
 For non-interactive deployment, provide `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` through your CI secret store. Scope the API token to the intended account with **Workers Scripts: Edit** and **Account Settings: Read**. Authentication is a deployment credential, never a runtime app requirement. Do not commit credentials to this repository.
 
 The manual **Deploy Cloudflare Workers** GitHub Actions workflow first runs the complete reusable release checks. It then downloads and deploys that same passing artifact without rebuilding it. Add those two secrets to the repository's `production` environment (or repository secrets), push to GitHub, and run the workflow against the intended release ref. There is no automatic production deployment on push. The release artifact includes `.assetsignore`, which excludes local server/Caddy configuration files from Cloudflare uploads. `_headers` is interpreted by Cloudflare and is not served as an asset.
 
-If using Cloudflare Workers Builds instead of GitHub Actions, set the build command to `npm ci && npm run check && npm run build` and deploy command to `npx wrangler deploy`. Run the browser checks before promoting the release. Do not use an OpenNext adapter or the older Workers Sites/KV setup for this static export.
+### Connect the repository in Cloudflare
+
+Push this repository to GitHub or GitLab, then create a Worker from that repository in **Workers & Pages**. Use these Workers Builds settings:
+
+| Setting                                    | Value                                                     |
+| ------------------------------------------ | --------------------------------------------------------- |
+| Worker name                                | `promptdiff-studio`                                       |
+| Production branch                          | `main`                                                    |
+| Root directory                             | `/`                                                       |
+| Build command                              | `npm ci --include=dev && npm run build:cloudflare`        |
+| Deploy command                             | `npm run deploy:artifact`                                 |
+| Build variable                             | `SKIP_DEPENDENCY_INSTALL=1`                               |
+| Node version                               | `24`, selected by `.nvmrc`                                |
+| npm version                                | `11.19.0`, selected by `packageManager` in `package.json` |
+| Non-production branch builds               | Disable initially                                         |
+| Application runtime variables and bindings | None                                                      |
+
+The build variable disables Cloudflare's automatic install so the explicit `npm ci` installs the lockfile once. Keep development dependencies available during the build: TypeScript, Tailwind, and Wrangler are build tools. `out/` is selected by Wrangler's `assets.directory`; there is no Worker script entry point or Next.js server to configure. Do not use an OpenNext adapter or the older Workers Sites/KV setup for this static export.
+
+Workers Builds settings live in the Cloudflare account and cannot be set in `wrangler.jsonc`. The repository is prepared, but connecting it requires your Git host and Cloudflare account. This workspace currently has no Git remote configured. Run browser checks before promoting a release, or use the supplied GitHub deployment workflow, which requires them.
+
+See Cloudflare's [Builds configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) and [build image settings](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/).
 
 A custom domain can be added later under the Worker's **Settings → Domains & Routes**. Choose it before inviting users if possible: moving experiments from `workers.dev` requires JSON export/import because the origin changes. Once a custom domain is the only supported origin, set `workers_dev` to `false` and keep the domain configured in Cloudflare.
 
@@ -90,6 +111,8 @@ The default `localhost` hostname uses Caddy's local CA for local testing, not a 
 The Content Security Policy permits only bundled scripts and build-specific hashes of Next.js inline scripts. It does not permit script `unsafe-inline` or `unsafe-eval`. Inline styles are permitted for editor heights, score bars, and React styles. The policy disables frames, plugins, external connections, and external fonts/images. The build also supplies MIME sniffing protection, frame denial, no-referrer policy, feature restrictions, and one-year HSTS. HSTS applies when served over HTTPS; it does not create TLS on a plain HTTP server.
 
 HTML and other unversioned files use `Cache-Control: no-cache` for revalidation. Content-addressed `/_next/static/` assets use a one-year immutable cache. Deploy the complete export atomically and retain the previous release for rollback.
+
+The deployment preflight rejects missing entry pages, symlinks, files over 25 MiB, exports over the free plan file count, missing helper exclusions, and CSP hashes that do not match the HTML. File count validation conservatively includes hosting metadata. The same check runs before CI and local uploads.
 
 Before public launch, verify the real HTTPS origin, redirects, CSP, caching, and 404 response with your host. Local browser tests verify production headers and hydration over temporary HTTPS; they cannot verify public DNS, certificate renewal, or hosting-account settings.
 
