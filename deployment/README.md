@@ -28,7 +28,7 @@ Choose the production hostname before distributing the app. IndexedDB is isolate
 
 ## Cloudflare Workers deployment
 
-`wrangler.jsonc` deploys `out/` as static assets under the Worker name `promptdiff-studio`. There is no Worker application script: comparison and storage run in the browser. The configuration enables the stable `workers.dev` route, disables version preview URLs and Worker observability, and returns the exported 404 page for missing paths. Cloudflare still serves ordinary HTTP asset requests; local-first storage does not hide those requests from the hosting provider.
+`wrangler.jsonc` deploys `out/` as static assets under the Worker name `promptdiff`. There is no Worker application script: comparison and storage run in the browser. The configuration enables the stable `workers.dev` route, disables version preview URLs and Worker observability, and returns the exported 404 page for missing paths. Cloudflare still serves ordinary HTTP asset requests; local-first storage does not hide those requests from the hosting provider.
 
 Authenticate locally, inspect the account, and deploy:
 
@@ -42,7 +42,7 @@ npm run test:e2e
 npx wrangler deploy
 ```
 
-Wrangler prints the real HTTPS address, shaped like `https://promptdiff-studio.<your-workers-subdomain>.workers.dev`. The account subdomain is assigned in Cloudflare; this repository does not assume one. Confirm the selected account and that the Worker name is available or belongs to this project before deploying. Keep that Worker name and account unchanged across releases. `npm run deploy` runs formatting, TypeScript, unit/storage tests, a fresh build, asset validation, and a Wrangler dry run before deploying. Run the browser suite as part of release verification. `npm run deploy:artifact` validates and deploys an already built artifact without rebuilding it. `npm run preview:workers` serves an existing build through Wrangler over local HTTPS using a development certificate.
+Wrangler prints the real HTTPS address, shaped like `https://promptdiff.<your-workers-subdomain>.workers.dev`. The account subdomain is assigned in Cloudflare; this repository does not assume one. Confirm the selected account and that the Worker name is available or belongs to this project before deploying. Keep that Worker name and account unchanged across releases. `npm run deploy` runs formatting, TypeScript, unit/storage tests, a fresh build, asset validation, and a Wrangler dry run before deploying. Run the browser suite as part of release verification. `npm run deploy:artifact` validates and deploys an already built artifact without rebuilding it. `npm run preview:workers` serves an existing build through Wrangler over local HTTPS using a development certificate.
 
 For non-interactive deployment, provide `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` through your CI secret store. Scope the API token to the intended account with **Workers Scripts: Edit** and **Account Settings: Read**. Authentication is a deployment credential, never a runtime app requirement. Do not commit credentials to this repository.
 
@@ -54,7 +54,7 @@ Push this repository to GitHub or GitLab, then create a Worker from that reposit
 
 | Setting                                    | Value                                                     |
 | ------------------------------------------ | --------------------------------------------------------- |
-| Worker name                                | `promptdiff-studio`                                       |
+| Worker name                                | `promptdiff`                                              |
 | Production branch                          | `main`                                                    |
 | Root directory                             | `/`                                                       |
 | Build command                              | `npm ci --include=dev && npm run build:cloudflare`        |
