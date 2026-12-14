@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
+import { Dialog } from './Dialog';
 export function ConfirmDialog({
   title,
   description,
@@ -15,19 +15,8 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   return (
-    <dialog
-      ref={ref}
-      className="modal"
-      onCancel={onClose}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <Dialog label={title} onClose={onClose}>
       <div className="modal-heading">
         <h2 className="heading-6">{title}</h2>
         <Button variant="ghost" aria-label="Close dialog" onClick={onClose}>
@@ -41,6 +30,6 @@ export function ConfirmDialog({
           {confirmLabel}
         </Button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }

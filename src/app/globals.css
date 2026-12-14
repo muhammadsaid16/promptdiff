@@ -25,7 +25,9 @@
   --green-bg: #0c211b;
   --red: #fda4af;
   --red-bg: #281319;
-  --radius: 6px;
+  --radius: 8px;
+  --material: rgb(24 24 28 / 88%);
+  --material-heavy: rgb(17 17 20 / 94%);
   --sidebar-width: 260px;
 }
 * {
@@ -39,6 +41,7 @@ body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  font-optical-sizing: auto;
 }
 button,
 input,
@@ -69,7 +72,14 @@ button:disabled {
 }
 button:active:not(:disabled),
 a.button:active {
-  transform: translateY(1px);
+  transform: scale(0.98);
+  transition-duration: 0ms;
+}
+.sidebar-scrim:active:not(:disabled) {
+  transform: none;
+}
+button {
+  touch-action: manipulation;
 }
 button:focus-visible,
 a:focus-visible,
@@ -277,7 +287,8 @@ svg {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  background: var(--material-heavy);
+  backdrop-filter: blur(24px) saturate(130%);
   border-right: 1px solid var(--border);
   overflow: hidden;
 }
@@ -578,6 +589,12 @@ kbd {
   flex-direction: column;
 }
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgb(17 17 20 / 82%);
+  backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: 0 8px 24px #0002;
   height: 56px;
   padding: 0 32px;
   border-bottom: 1px solid var(--border);
@@ -665,10 +682,10 @@ main {
 .experiment-title {
   background: transparent;
   border: 1px solid transparent;
-  font-size: 24px;
-  line-height: 32px;
+  font-size: 1.875rem;
+  line-height: 2.25rem;
   font-weight: 600;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.03em;
   width: 100%;
   margin-left: -4px;
   padding: 0 4px;
@@ -785,9 +802,8 @@ main {
 .workspace-tabs > button[aria-selected='true'] {
   color: #d5c4fc;
 }
-.workspace-tabs > button[aria-selected='true']::after {
+.tab-indicator {
   position: absolute;
-  content: '';
   bottom: -1px;
   height: 2px;
   background: var(--accent);
@@ -1069,13 +1085,19 @@ main {
   align-items: center;
   justify-content: center;
   height: 24px;
-  color: #494953;
+  color: #85858f;
   cursor: ns-resize;
   touch-action: none;
   user-select: none;
 }
-.resize-handle:hover {
+.resize-handle:hover,
+.resize-handle[data-resizing='true'] {
   color: var(--accent-light);
+  background: var(--accent-wash);
+  border-radius: var(--radius);
+}
+.resize-handle[data-resizing='true'] svg {
+  transform: scaleX(1.2);
 }
 .diff-panel {
   border: 1px solid var(--border);
@@ -1701,7 +1723,8 @@ main {
   position: fixed;
   inset: 0;
   margin: auto;
-  background: #151519;
+  background: var(--material);
+  backdrop-filter: blur(32px) saturate(150%);
   color: var(--text);
   border: 1px solid #393940;
   border-radius: 12px;
@@ -1904,9 +1927,13 @@ main {
     z-index: 50;
     display: none;
   }
-  .sidebar.is-open,
-  .sidebar-hidden .sidebar.is-open {
+  .sidebar,
+  .sidebar-hidden .sidebar {
     display: flex;
+    box-shadow: 12px 0 48px #0006;
+  }
+  .sidebar.is-collapsed {
+    pointer-events: none;
   }
   .sidebar-scrim {
     display: block;
@@ -1987,8 +2014,8 @@ main {
     margin-bottom: 8px;
   }
   .experiment-title {
-    font-size: 20px;
-    line-height: 28px;
+    font-size: 1.5rem;
+    line-height: 2rem;
   }
   .workspace-heading .eyebrow {
     font-size: 12px;
@@ -2471,4 +2498,96 @@ main {
   .draft-actions .button {
     white-space: normal;
   }
+}
+
+/* Materials remain readable independently of motion or system contrast settings. */
+html:has(dialog[open]),
+html:has(.sidebar.is-open[data-mobile='true']) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+.drawer-grip {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .sidebar {
+    transform: none !important;
+  }
+}
+@media (max-width: 1023px) {
+  .drawer-grip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    flex-shrink: 0;
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    touch-action: pan-y;
+    user-select: none;
+    cursor: grab;
+  }
+  .drawer-grip:active {
+    cursor: grabbing;
+    color: var(--text);
+  }
+  .drawer-grip > span {
+    width: 4px;
+    height: 24px;
+    border-radius: 4px;
+    background: #62626b;
+  }
+  .resize-handle {
+    height: 44px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .sidebar,
+  .topbar,
+  .modal {
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+  .modal::backdrop,
+  .sidebar-scrim {
+    background: #000c;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #d4d4d8;
+    --quiet: #c4c4cd;
+    --border: #71717a;
+  }
+  .sidebar,
+  .topbar,
+  .modal {
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+  .modal {
+    border-color: var(--text);
+  }
+  .line-number-viewport {
+    color: var(--muted);
+  }
+  .experiment-item.selected {
+    outline: 1px solid var(--accent-light);
+    outline-offset: -1px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button:active:not(:disabled),
+  a.button:active {
+    transform: none;
+  }
+}
+/* Closing surfaces finish visually while new input can reach their trigger. */
+.modal[data-exiting='true'] {
+  display: block;
+  pointer-events: none;
+  z-index: 70;
 }

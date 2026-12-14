@@ -26,6 +26,8 @@ import { Button } from './ui/Button';
 import { StoragePanel } from './ui/StoragePanel';
 import { ArchiveDownloads } from './ui/ArchiveDownloads';
 import { ConfirmDialog } from './ui/ConfirmDialog';
+import { AnimatePresence } from 'motion/react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 export function Studio() {
   const [ready, setReady] = useState(false),
@@ -68,6 +70,8 @@ export function Studio() {
     [tag, setTag] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false),
     [desktopCollapsed, setDesktopCollapsed] = useState(false);
+  const desktop = useMediaQuery('(min-width: 1024px)');
+  const closeSidebar = useCallback(() => setSidebarOpen(false), []);
   const [templateOpen, setTemplateOpen] = useState(false),
     [resetOpen, setResetOpen] = useState(false),
     [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -200,19 +204,22 @@ export function Studio() {
         }}
         onTemplates={() => setTemplateOpen(true)}
         onToggle={toggleSidebar}
+        onDismiss={closeSidebar}
         onExport={exportAll}
         onImport={(file) => {
           void importFile(file);
         }}
         onReset={() => setResetOpen(true)}
       />
-      <div className="main-column">
+      <div className="main-column" inert={!desktop && sidebarOpen}>
         <header className="topbar">
           <div className="breadcrumb">
             <Button
               className="open-sidebar"
               variant="ghost"
               aria-label="Open sidebar"
+              aria-expanded={desktop ? !desktopCollapsed : sidebarOpen}
+              aria-controls="experiment-navigation"
               onClick={toggleSidebar}
             >
               <PanelLeft size={18} />
@@ -295,41 +302,50 @@ export function Studio() {
           <span>Small changes. Better prompts.</span>
         </footer>
       </div>
-      {storageOpen && <StoragePanel onClose={() => setStorageOpen(false)} onExport={exportAll} />}
-      {backupParts && <ArchiveDownloads parts={backupParts} onClose={() => setBackupParts(null)} />}
-      {templateOpen && (
-        <TemplateModal
-          onSelect={(id) => {
-            void create(id);
-          }}
-          onClose={() => setTemplateOpen(false)}
-        />
-      )}
-      {resetOpen && (
-        <ConfirmDialog
-          title="Restore the demo experiments?"
-          description="The two sample experiments will return to their original text and scores. Your other experiments are preserved."
-          confirmLabel="Reset demo data"
-          onClose={() => setResetOpen(false)}
-          onConfirm={() => {
-            void enqueueWrite(() => resetDemoData())
-              .then(() => {
-                setResetOpen(false);
-                notify('The two demo experiments were restored');
-              })
-              .catch(() => notify('Could not reset demo data. Please try again.', true));
-          }}
-        />
-      )}
-      {shortcutsOpen && (
-        <ConfirmDialog
-          title="Keyboard shortcuts"
-          description="Ctrl / Cmd + K: focus experiment search. Ctrl / Cmd + Enter: show or hide the diff preview. Alt + S: swap variants, scores, and verdict. Use arrow keys to switch workspace tabs or resize the editors."
-          confirmLabel="Got it"
-          onConfirm={() => setShortcutsOpen(false)}
-          onClose={() => setShortcutsOpen(false)}
-        />
-      )}
+      <AnimatePresence>
+        {storageOpen && (
+          <StoragePanel key="storage" onClose={() => setStorageOpen(false)} onExport={exportAll} />
+        )}
+        {backupParts && (
+          <ArchiveDownloads key="backup" parts={backupParts} onClose={() => setBackupParts(null)} />
+        )}
+        {templateOpen && (
+          <TemplateModal
+            key="templates"
+            onSelect={(id) => {
+              void create(id);
+            }}
+            onClose={() => setTemplateOpen(false)}
+          />
+        )}
+        {resetOpen && (
+          <ConfirmDialog
+            key="reset"
+            title="Restore the demo experiments?"
+            description="The two sample experiments will return to their original text and scores. Your other experiments are preserved."
+            confirmLabel="Reset demo data"
+            onClose={() => setResetOpen(false)}
+            onConfirm={() => {
+              void enqueueWrite(() => resetDemoData())
+                .then(() => {
+                  setResetOpen(false);
+                  notify('The two demo experiments were restored');
+                })
+                .catch(() => notify('Could not reset demo data. Please try again.', true));
+            }}
+          />
+        )}
+        {shortcutsOpen && (
+          <ConfirmDialog
+            key="shortcuts"
+            title="Keyboard shortcuts"
+            description="Ctrl / Cmd + K: focus experiment search. Ctrl / Cmd + Enter: show or hide the diff preview. Alt + S: swap variants, scores, and verdict. Use arrow keys to switch workspace tabs or resize the editors."
+            confirmLabel="Got it"
+            onConfirm={() => setShortcutsOpen(false)}
+            onClose={() => setShortcutsOpen(false)}
+          />
+        )}
+      </AnimatePresence>
       {toast && (
         <div
           className={`toast ${toast.error ? 'toast-error' : ''}`}

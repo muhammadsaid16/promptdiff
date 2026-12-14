@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useRef } from 'react';
 import { Braces, Code2, FileText, ListFilter, X, Plus } from 'lucide-react';
 import { templates, type TemplateId } from '@/lib/templates';
 import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
 const icons = { review: Code2, prd: FileText, json: Braces, summary: ListFilter };
 export function TemplateModal({
   onSelect,
@@ -11,19 +11,8 @@ export function TemplateModal({
   onSelect: (id: TemplateId) => void;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   return (
-    <dialog
-      className="modal template-modal"
-      ref={ref}
-      onCancel={onClose}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <Dialog label="Experiment templates" className="template-modal" onClose={onClose}>
       <div className="modal-heading">
         <div>
           <span className="eyebrow">A starting point</span>
@@ -49,6 +38,6 @@ export function TemplateModal({
           );
         })}
       </div>
-    </dialog>
+    </Dialog>
   );
 }

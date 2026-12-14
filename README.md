@@ -41,6 +41,14 @@ npm run test:e2e
 | Left/Right arrows on workspace tabs  | Switch tabs                          |
 | Up/Down arrows on editor resize grip | Resize both editors                  |
 
+## Interaction and accessibility
+
+The dark workspace uses bundled Geist for interface text and Geist Mono for editors and numeric comparisons. A translucent sticky toolbar keeps navigation available as the document scrolls. Press feedback is immediate; the active tab indicator and mobile navigation use critically damped springs from the locally bundled Motion library.
+
+On mobile, open navigation with the sidebar button and drag its grip left to dismiss. The drawer follows the pointer, projects release momentum, and can reverse before settling. Escape and the close button provide keyboard alternatives. Navigation contains focus, prevents background interaction while open, and restores focus when dismissed. Native dialogs share a named, animated surface with focus restoration; closing surfaces release input immediately while their visual exit finishes. Editor resizing remains directly tied to the pointer and also supports arrow keys.
+
+Reduced motion replaces surface movement with short opacity changes and makes the tab indicator immediate. Reduced transparency and increased contrast use solid chrome without blur; increased contrast also strengthens borders and muted text. These preferences are independent.
+
 ## Architecture
 
 - `src/app/`: Next.js App Router shell, metadata, styling, and a static 404 page. `output: 'export'` produces a zero-backend static build.

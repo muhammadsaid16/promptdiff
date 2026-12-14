@@ -1,16 +1,13 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Check, Download, X } from 'lucide-react';
 import { downloadFile } from '@/lib/browser';
 import { Button } from './Button';
+import { Dialog } from './Dialog';
 export function ArchiveDownloads({ parts, onClose }: { parts: string[]; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [requested, setRequested] = useState<number[]>([]);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
   return (
-    <dialog ref={ref} className="modal" onCancel={onClose}>
+    <Dialog label="Download every backup part" onClose={onClose}>
       <div className="modal-heading">
         <h2 className="heading-6">Download every backup part</h2>
         <Button variant="ghost" aria-label="Close backup downloads" onClick={onClose}>
@@ -40,6 +37,6 @@ export function ArchiveDownloads({ parts, onClose }: { parts: string[]; onClose:
           </Button>
         ))}
       </div>
-    </dialog>
+    </Dialog>
   );
 }

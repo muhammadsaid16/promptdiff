@@ -18,6 +18,7 @@ export function DualEditor({ experiment, target, onVariant, onSwap, notify, onCl
   const editors = useRef<(HTMLTextAreaElement | null)[]>([]);
   const gutters = useRef<(HTMLPreElement | null)[]>([]);
   const [height, setHeight] = useState(310);
+  const [resizing, setResizing] = useState(false);
   const expectedScroll = useRef<({ top: number; left: number } | null)[]>([null, null]);
   function sync(e: UIEvent<HTMLTextAreaElement>, index: number) {
     const source = e.currentTarget;
@@ -135,6 +136,7 @@ export function DualEditor({ experiment, target, onVariant, onSwap, notify, onCl
       </div>
       <div
         className="resize-handle"
+        data-resizing={resizing}
         role="separator"
         aria-label="Resize both editors"
         aria-orientation="horizontal"
@@ -149,6 +151,8 @@ export function DualEditor({ experiment, target, onVariant, onSwap, notify, onCl
           }
         }}
         onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          setResizing(true);
           e.currentTarget.setPointerCapture(e.pointerId);
           e.currentTarget.dataset.startY = String(e.clientY);
           e.currentTarget.dataset.startHeight = String(height);
@@ -167,7 +171,13 @@ export function DualEditor({ experiment, target, onVariant, onSwap, notify, onCl
               ),
             );
         }}
-        onPointerUp={(e) => e.currentTarget.releasePointerCapture(e.pointerId)}
+        onPointerUp={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId))
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          setResizing(false);
+        }}
+        onPointerCancel={() => setResizing(false)}
+        onLostPointerCapture={() => setResizing(false)}
       >
         <GripHorizontal size={18} />
       </div>

@@ -1,5 +1,7 @@
 'use client';
 import { useRef, type RefObject } from 'react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { useNavigationDrawer } from '@/hooks/useNavigationDrawer';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -31,12 +33,31 @@ interface Props {
   onCreate: () => void;
   onTemplates: () => void;
   onToggle: () => void;
+  onDismiss: () => void;
   onExport: () => void;
   onImport: (file: File) => void;
   onReset: () => void;
 }
+function NavigationScrim({ onDismiss, reduced }: { onDismiss: () => void; reduced: boolean }) {
+  const present = useIsPresent();
+  return (
+    <motion.button
+      className="sidebar-scrim"
+      aria-label="Close navigation"
+      aria-hidden={!present}
+      style={{ pointerEvents: present ? 'auto' : 'none' }}
+      tabIndex={-1}
+      onClick={onDismiss}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: reduced ? 0.12 : 0.2 }}
+    />
+  );
+}
 export function ExperimentSidebar(props: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const drawer = useNavigationDrawer(props.open, props.onDismiss);
   const tags = [...new Set(props.experiments.flatMap((e) => e.tags))].sort();
   const query = props.search.toLocaleLowerCase();
   const filtered = props.experiments.filter(
@@ -55,12 +76,28 @@ export function ExperimentSidebar(props: Props) {
   );
   return (
     <>
-      {props.open && (
-        <button className="sidebar-scrim" aria-label="Close navigation" onClick={props.onToggle} />
-      )}
-      <aside
+      <AnimatePresence>
+        {props.open && !drawer.desktop && (
+          <NavigationScrim onDismiss={props.onDismiss} reduced={Boolean(drawer.reduceMotion)} />
+        )}
+      </AnimatePresence>
+      <motion.aside
+        id="experiment-navigation"
+        ref={drawer.ref}
         className={`sidebar ${props.open ? 'is-open' : 'is-collapsed'}`}
         aria-label="Experiments"
+        role={!drawer.desktop && props.open ? 'dialog' : undefined}
+        aria-modal={!drawer.desktop && props.open ? true : undefined}
+        inert={!drawer.desktop && !props.open}
+        data-mobile={!drawer.desktop}
+        style={{ x: drawer.x, opacity: drawer.opacity }}
+        drag={!drawer.desktop && props.open ? 'x' : false}
+        dragControls={drawer.controls}
+        dragListener={false}
+        dragMomentum={false}
+        dragConstraints={{ left: -(drawer.ref.current?.offsetWidth ?? 260), right: 0 }}
+        dragElastic={0.06}
+        onDragEnd={drawer.release}
       >
         <div className="brand-row">
           <div className="brand-mark">
@@ -72,11 +109,14 @@ export function ExperimentSidebar(props: Props) {
           <Button
             className="collapse-button"
             variant="ghost"
-            aria-label="Collapse sidebar"
-            onClick={props.onToggle}
+            aria-label={drawer.desktop ? 'Collapse sidebar' : 'Close sidebar'}
+            onClick={drawer.desktop ? props.onToggle : props.onDismiss}
           >
             <PanelLeftClose size={17} />
           </Button>
+        </div>
+        <div className="drawer-grip" aria-hidden="true" onPointerDown={drawer.start}>
+          <span /> Swipe left to close
         </div>
         <div className="sidebar-content">
           <div className="new-experiment">
@@ -212,7 +252,7 @@ export function ExperimentSidebar(props: Props) {
             }}
           />
         </div>
-      </aside>
+      </motion.aside>
     </>
   );
 }

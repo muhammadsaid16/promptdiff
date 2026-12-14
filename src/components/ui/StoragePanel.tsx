@@ -1,10 +1,10 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Download, HardDrive, ShieldCheck, X } from 'lucide-react';
 import { Button } from './Button';
+import { Dialog } from './Dialog';
 const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 export function StoragePanel({ onClose, onExport }: { onClose: () => void; onExport: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [persistent, setPersistent] = useState<boolean | null>(null);
   const [estimate, setEstimate] = useState<StorageEstimate | null>(null);
   const [supported, setSupported] = useState(false),
@@ -20,7 +20,6 @@ export function StoragePanel({ onClose, onExport }: { onClose: () => void; onExp
     }
   }, []);
   useEffect(() => {
-    ref.current?.showModal();
     void inspect();
   }, [inspect]);
   async function requestPersistence() {
@@ -42,14 +41,7 @@ export function StoragePanel({ onClose, onExport }: { onClose: () => void; onExp
     }
   }
   return (
-    <dialog
-      ref={ref}
-      className="modal storage-panel"
-      onCancel={onClose}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
+    <Dialog label="Storage and backups" className="storage-panel" onClose={onClose}>
       <div className="modal-heading">
         <h2 className="heading-6">Storage & backups</h2>
         <Button variant="ghost" aria-label="Close storage settings" onClick={onClose}>
@@ -124,6 +116,6 @@ export function StoragePanel({ onClose, onExport }: { onClose: () => void; onExp
           Export JSON backup
         </Button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }

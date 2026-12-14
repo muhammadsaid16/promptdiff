@@ -1,4 +1,5 @@
 'use client';
+import { AnimatePresence } from 'motion/react';
 import { useCallback, useDeferredValue, useEffect, useState } from 'react';
 import { ArrowDownToLine, Code2, Eye, EyeOff, FileText } from 'lucide-react';
 import type { ComparisonTarget, Experiment, VariantData, WorkspaceTab } from '@/types/experiment';
@@ -224,37 +225,41 @@ export function ExperimentWorkspace({
         {tab === 'rubric' && <RubricEvaluator experiment={experiment} onUpdate={update} />}
         {tab === 'export' && <MarkdownExporter experiment={experiment} notify={notify} />}
       </div>
-      {discardOpen && (
-        <ConfirmDialog
-          title="Replace this draft with the saved version?"
-          description="This discards the unsaved edits in this tab. Download the draft or save it as a copy first if you want to keep both versions."
-          confirmLabel="Use saved version"
-          onClose={() => setDiscardOpen(false)}
-          onConfirm={() => {
-            void useSavedVersion()
-              .then(() => setDiscardOpen(false))
-              .catch(() =>
-                notify(
-                  'The saved version could not be loaded. Your draft is still available.',
-                  true,
-                ),
-              );
-          }}
-        />
-      )}
-      {clearSide && (
-        <ConfirmDialog
-          title={`Clear variant ${clearSide} ${target === 'promptText' ? 'prompt' : 'output'}?`}
-          description="This removes the text from this editor. The other comparison target and rubric stay saved."
-          confirmLabel="Clear text"
-          onClose={() => setClearSide(null)}
-          onConfirm={() => {
-            updateVariant(clearSide, { [target]: '' });
-            setClearSide(null);
-            notify('Editor cleared');
-          }}
-        />
-      )}
+      <AnimatePresence>
+        {discardOpen && (
+          <ConfirmDialog
+            key="discard"
+            title="Replace this draft with the saved version?"
+            description="This discards the unsaved edits in this tab. Download the draft or save it as a copy first if you want to keep both versions."
+            confirmLabel="Use saved version"
+            onClose={() => setDiscardOpen(false)}
+            onConfirm={() => {
+              void useSavedVersion()
+                .then(() => setDiscardOpen(false))
+                .catch(() =>
+                  notify(
+                    'The saved version could not be loaded. Your draft is still available.',
+                    true,
+                  ),
+                );
+            }}
+          />
+        )}
+        {clearSide && (
+          <ConfirmDialog
+            key="clear"
+            title={`Clear variant ${clearSide} ${target === 'promptText' ? 'prompt' : 'output'}?`}
+            description="This removes the text from this editor. The other comparison target and rubric stay saved."
+            confirmLabel="Clear text"
+            onClose={() => setClearSide(null)}
+            onConfirm={() => {
+              updateVariant(clearSide, { [target]: '' });
+              setClearSide(null);
+              notify('Editor cleared');
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
