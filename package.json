@@ -42,7 +42,7 @@
     "prettier": "^3.10.3",
     "serve": "^14.2.5",
     "tailwindcss": "^4.2.0",
-    "typescript": "^5.9.3",
+    "typescript": "^7.0.2",
     "vitest": "^4.0.0",
     "wrangler": "^4.173.1"
   },
