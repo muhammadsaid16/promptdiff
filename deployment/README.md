@@ -20,7 +20,7 @@ Browser tests use a temporary HTTPS certificate generated with OpenSSL (required
 
 `next typegen` runs before TypeScript checks so clean checkouts do not depend on generated development files. CI runs these checks on pushes, pull requests, manual runs, and every Monday. It uploads a deployable static artifact only after checks pass. Dependabot checks npm dependencies and GitHub Actions weekly. Workflow actions are pinned to verified commit SHAs.
 
-CI becomes active when this repository is pushed to GitHub. There is no remote configured automatically. The local baseline and hardening changes are recorded in Git.
+The source repository is [muhammadsaid16/promptdiff](https://github.com/muhammadsaid16/promptdiff). Pushing commits runs the release checks. Production deployment uses the manual GitHub workflow or the Cloudflare Workers Builds connection.
 
 ## Keep one stable HTTPS origin
 
@@ -50,7 +50,7 @@ The manual **Deploy Cloudflare Workers** GitHub Actions workflow first runs the 
 
 ### Connect the repository in Cloudflare
 
-Push this repository to GitHub or GitLab, then create a Worker from that repository in **Workers & Pages**. Use these Workers Builds settings:
+In **Workers & Pages**, open the existing `promptdiff` Worker and select **Settings → Builds**. Connect `muhammadsaid16/promptdiff` if it is not already connected. Use these Workers Builds settings:
 
 | Setting                                    | Value                                                     |
 | ------------------------------------------ | --------------------------------------------------------- |
@@ -67,7 +67,7 @@ Push this repository to GitHub or GitLab, then create a Worker from that reposit
 
 The build variable disables Cloudflare's automatic install so the explicit `npm ci` installs the lockfile once. Keep development dependencies available during the build: TypeScript, Tailwind, and Wrangler are build tools. `out/` is selected by Wrangler's `assets.directory`; there is no Worker script entry point or Next.js server to configure. Do not use an OpenNext adapter or the older Workers Sites/KV setup for this static export.
 
-Workers Builds settings live in the Cloudflare account and cannot be set in `wrangler.jsonc`. The repository is prepared, but connecting it requires your Git host and Cloudflare account. This workspace currently has no Git remote configured. Run browser checks before promoting a release, or use the supplied GitHub deployment workflow, which requires them.
+Workers Builds settings live in the Cloudflare account and cannot be set in `wrangler.jsonc`. The repository is prepared, but connecting it requires your Git host and Cloudflare account. This workspace uses `https://github.com/muhammadsaid16/promptdiff.git` as its `origin` remote. Ensure the connected repository contains the `main` branch before retrying a build. Run browser checks before promoting a release, or use the supplied GitHub deployment workflow, which requires them.
 
 See Cloudflare's [Builds configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) and [build image settings](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/).
 
