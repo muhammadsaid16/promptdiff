@@ -4,7 +4,7 @@ A private workspace for comparing prompts, drafts, and LLM outputs. Everything r
 
 ## Run locally
 
-Requires Node.js 20.9+ and npm.
+Requires Node.js 24+ and npm. `.nvmrc` selects Node 24.
 
 ```sh
 npm install
@@ -22,7 +22,7 @@ npm start
 npm run test:e2e
 ```
 
-`npm start` serves the production `out/` directory. The browser suite uses Playwright Chromium; install it with `npx playwright install chromium` if unavailable. The app can also be hosted on any static HTTP server. Serve it over localhost or HTTPS for clipboard and UUID APIs; opening `index.html` directly is unsupported.
+`npm start` serves the production `out/` directory. The browser suite runs Chromium, Firefox, and WebKit; install them with `npx playwright install --with-deps chromium firefox webkit` if unavailable. The app can also be hosted on any static HTTP server. Serve it over localhost or HTTPS for clipboard and UUID APIs; opening `index.html` directly is unsupported.
 
 ## Workspace
 
@@ -31,7 +31,7 @@ npm run test:e2e
 - Edit prompt or output pairs, compare characters/words/lines/estimated tokens, and inspect split or unified diffs. Editors scroll together; drag the grip below them or use its arrow keys to resize both.
 - Score custom criteria from 1–5 with 1–5 weights. The weighted average recommends a winner; a manual override persists independently. Swapping variants also swaps titles, notes, scores, and any explicit winner.
 - Preview, copy, or download a Markdown report. Export all experiments to JSON for backups and transfer.
-- Import JSON with full schema validation. Imports are atomic; existing IDs become new copies. Reset Demo Data restores only the two sample IDs and preserves other experiments.
+- Import JSON with full schema validation. Imports are atomic; existing IDs become new copies. Large backups are split into individually restorable parts; download and retain every part. Reset Demo Data restores only the two sample IDs and preserves other experiments.
 
 | Shortcut                             | Action                               |
 | ------------------------------------ | ------------------------------------ |
@@ -48,14 +48,15 @@ npm run test:e2e
 - `src/components/workspace/`: comparison editors, metrics, aligned diffs, rubric, and report views.
 - `src/lib/`: typed domain modules. `diff.ts`, `metrics.ts`, `scoring.ts`, `export.ts`, and `templates.ts` have no React dependencies and are unit-tested.
 - `src/lib/db.ts`: Dexie schema and atomic first-run demo seeding. `dexie-react-hooks` observes the saved experiment collection for sidebar updates.
-- `src/lib/persistence.ts` and `src/hooks/useExperiment.ts`: optimistic editing with serialized IndexedDB writes, visible save status, and retry. The shared write queue orders autosaves with reset and export operations.
+- `src/lib/drafts.ts` and `src/hooks/useExperiment.ts`: editor-independent draft sessions, local recovery, visible save status, retry, and conflict resolution. Pending drafts survive navigation; sessionStorage recovery survives reloads in the same tab when space permits. The global write queue orders autosaves with reset and export operations.
+- `src/lib/merge.ts` and `saveExperiment()` in `db.ts`: three-way merging inside one IndexedDB write transaction. Independent field edits merge; competing edits are preserved for an explicit resolution. Revision tokens are internal persistence metadata and are omitted from exported JSON.
 - `tests/`: domain/storage tests with Vitest and fake IndexedDB, plus real-browser workflows against the production static build.
 
 The experiment object is the archive contract: variants, tags, rubric criteria, an optional manual winner (`null` means automatic), and creation/update timestamps. No prompt or output is executed or sent to an LLM.
 
 ## Local-first storage and trade-offs
 
-IndexedDB is scoped to the browser profile and origin (including port). Your experiments do not sync between devices or browsers. Clearing site data, private browsing restrictions, or browser eviction can remove local data; use **Export all** to keep backups. Storage failures display feedback and a retry action. Allow pending saves to finish before closing the page.
+IndexedDB is scoped to the browser profile and origin (including port). Your experiments do not sync between devices or browsers. Clearing site data, private browsing restrictions, or browser eviction can remove local data; use **Export all** to keep backups. Storage failures display feedback and a retry action. Allow pending saves to finish before closing the page. Open **Storage and backups** from the top bar to request persistent storage, inspect estimated usage, and export a JSON backup. The browser may deny persistent storage; even a grant does not protect against manually clearing site data or losing the device.
 
 The static app needs its assets loaded from a local or hosted server. Once open, comparison and storage work without network access. It does not install a service worker or promise that a hosted page can be reopened offline. Fonts are bundled locally.
 
@@ -65,4 +66,16 @@ Diffs use jsdiff's Myers algorithm at line level, with word refinement for chang
 
 Diff computation has time/edit-distance bounds. Very large or dissimilar changes fall back to whole-line highlights; all text is preserved. Word refinement has an additional time and size budget. Diff output renders 300 aligned rows at a time, with “Show next” controls, and deferred React values keep typing responsive. Highly dissimilar line sets are paired by position in the fallback. This favors responsiveness over a minimal edit script for pathological inputs.
 
-JSON import accepts a version-1 PromptDiff envelope or an array of experiment objects. It limits files to 20 MB, 1,000 experiments, 100 criteria per experiment, and 1,000,000 characters per text field. It rejects invalid nested fields, dates, duplicate IDs, and scores/weights outside 1–5 before writing anything. Reports escape metadata and use dynamically sized code fences; the Markdown preview does not render raw HTML.
+JSON import accepts a version-1 PromptDiff envelope or an array of experiment objects. Each file is bounded to 64 MB and 1,000 experiments, with up to 100 criteria per experiment. New or increased editor text is limited to 1,000,000 UTF-16 characters per field; imported legacy text above that limit is retained and can be backed up without truncation. Export validates records and splits larger archives by byte size and experiment count, matching the importer contract. An individual legacy experiment above the archive size limit requires a Markdown export and shortening before JSON archiving; the app reports this explicitly instead of producing an unrestorable file. It rejects invalid nested fields, dates, duplicate IDs, and scores/weights outside 1–5 before writing anything. Reports escape metadata and use dynamically sized code fences; the Markdown preview does not render raw HTML.
+
+## Draft recovery and multiple tabs
+
+A failed save stays in an editor-independent session, so switching experiments cannot discard it. A visible recovery shelf opens pending drafts. Drafts are also journaled to `sessionStorage` when possible. This is tab-local recovery, not a permanent backup: closing the tab can remove it, and browser storage limits may prevent journaling. When recovery storage is unavailable, the app retains the draft in memory, warns visibly, and guards leaving the page while edits are pending. Export a draft JSON file or Markdown report before closing a tab with failed saves.
+
+Compatible edits to different fields merge automatically across tabs. Concurrent changes to the same field, tags, rubric, or verdict show a conflict. Download the draft, save it as a separate experiment, or explicitly confirm replacing it with the latest saved version. The app never resolves a conflict by silently overwriting the stored record. Export All includes separate recovery copies of pending drafts in addition to saved experiments.
+
+## Production release
+
+Run `npm run check`, `npm run build`, and `npm run test:e2e` before release. CI also audits dependencies and produces a static release artifact. The production build generates CSP hashes and response-header configuration for the bundled production server, compatible static hosts, and Caddy. Keep the generated headers with their matching build.
+
+See [deployment/README.md](deployment/README.md) for HTTPS hosting, a stable production origin, caching rules, CI, Docker/Caddy setup, and rollback limits. Git and CI configuration are local until you add a remote and push; public DNS, TLS, and deployment-account settings must be verified on the real host.

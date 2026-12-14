@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
-    "build": "next build",
-    "start": "serve out",
-    "typecheck": "tsc --noEmit",
+    "build": "next build && node scripts/prepare-hosting.mjs",
+    "start": "serve out --config serve.json --no-clipboard",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run typecheck && npm test"
   },
   "dependencies": {
     "@fontsource/geist": "^5.2.8",
@@ -36,5 +38,8 @@
     "tailwindcss": "^4.2.0",
     "typescript": "^5.9.3",
     "vitest": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }
