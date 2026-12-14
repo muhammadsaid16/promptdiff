@@ -2,6 +2,8 @@
 import { useCallback, useDeferredValue, useEffect, useState } from 'react';
 import { ArrowDownToLine, Code2, Eye, EyeOff, FileText } from 'lucide-react';
 import type { ComparisonTarget, Experiment, VariantData, WorkspaceTab } from '@/types/experiment';
+import type { StoredExperiment } from '@/lib/db';
+import { createArchiveParts } from '@/lib/export';
 import { useExperiment } from '@/hooks/useExperiment';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import { MetricsBar } from './MetricsBar';
@@ -17,12 +19,24 @@ import { reportFilename, toMarkdown } from '@/lib/export';
 export function ExperimentWorkspace({
   initial,
   notify,
+  onSelect,
 }: {
-  initial: Experiment;
+  initial: StoredExperiment;
+  onSelect: (id: string) => void;
   notify: (message: string, error?: boolean) => void;
 }) {
-  const onError = useCallback((message: string) => notify(message, true), [notify]);
-  const { experiment, update, status, retry } = useExperiment(initial, onError);
+  const {
+    experiment,
+    update,
+    status,
+    retry,
+    message,
+    conflicts,
+    recoveryAvailable,
+    useSavedVersion,
+    saveCopy,
+  } = useExperiment(initial);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [tab, setTab] = useState<WorkspaceTab>('compare');
   const [target, setTarget] = useState<ComparisonTarget>('promptText');
   const [showDiff, setShowDiff] = useState(true);
@@ -70,6 +84,72 @@ export function ExperimentWorkspace({
         onUpdate={update}
         onRetry={retry}
       />
+      {(message || status === 'conflict' || status === 'error') && (
+        <section className="draft-notice" aria-label="Draft recovery" role="status">
+          <div>
+            <strong>
+              {status === 'conflict'
+                ? 'Another tab changed this experiment'
+                : status === 'error'
+                  ? 'Your draft needs saving'
+                  : 'Text limit reached'}
+            </strong>
+            <p>{message}</p>
+            {conflicts.length > 0 && (
+              <p>
+                Conflicting fields: {conflicts.join(', ')}. The saved version has not been
+                overwritten.
+              </p>
+            )}
+            {!recoveryAvailable && (
+              <p>
+                Reload recovery is unavailable in this browser. Keep this tab open and download this
+                draft before closing it.
+              </p>
+            )}
+          </div>
+          {status !== 'saved' && (
+            <div className="draft-actions">
+              <Button onClick={retry}>Retry saving</Button>
+              <Button
+                onClick={() => {
+                  void saveCopy()
+                    .then((copy) => {
+                      onSelect(copy.id);
+                      notify('Both versions were kept. Your draft is saved as a new experiment.');
+                    })
+                    .catch(() =>
+                      notify(
+                        'Could not save a copy. Download this draft and retry when storage is available.',
+                        true,
+                      ),
+                    );
+                }}
+              >
+                Save draft as a copy
+              </Button>
+              <Button
+                onClick={() => {
+                  try {
+                    downloadFile(
+                      createArchiveParts([experiment])[0],
+                      'promptdiff-recovered-draft.json',
+                      'application/json',
+                    );
+                  } catch (error) {
+                    notify(error instanceof Error ? error.message : 'Draft export failed.', true);
+                  }
+                }}
+              >
+                Download draft JSON
+              </Button>
+              <Button variant="ghost" onClick={() => setDiscardOpen(true)}>
+                Use saved version
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
       <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === 'compare' && (
           <div className="compare-workspace">
@@ -144,6 +224,24 @@ export function ExperimentWorkspace({
         {tab === 'rubric' && <RubricEvaluator experiment={experiment} onUpdate={update} />}
         {tab === 'export' && <MarkdownExporter experiment={experiment} notify={notify} />}
       </div>
+      {discardOpen && (
+        <ConfirmDialog
+          title="Replace this draft with the saved version?"
+          description="This discards the unsaved edits in this tab. Download the draft or save it as a copy first if you want to keep both versions."
+          confirmLabel="Use saved version"
+          onClose={() => setDiscardOpen(false)}
+          onConfirm={() => {
+            void useSavedVersion()
+              .then(() => setDiscardOpen(false))
+              .catch(() =>
+                notify(
+                  'The saved version could not be loaded. Your draft is still available.',
+                  true,
+                ),
+              );
+          }}
+        />
+      )}
       {clearSide && (
         <ConfirmDialog
           title={`Clear variant ${clearSide} ${target === 'promptText' ? 'prompt' : 'output'}?`}

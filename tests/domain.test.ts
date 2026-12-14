@@ -111,7 +111,7 @@ describe('archives and reports', () => {
   it('rejects malformed, incomplete, duplicate and out-of-range data', () => {
     expect(() => parseImport('{ broken')).toThrow('valid JSON');
     expect(() => parseImport('{}')).toThrow('version 1');
-    expect(() => parseImport('[]')).toThrow('between 1');
+    expect(parseImport('[]')).toEqual([]);
     expect(() => parseImport('[{}]')).toThrow('experiment 1.id');
     const e = createExperiment();
     e.criteria[0].scoreA = 6;

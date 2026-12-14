@@ -92,7 +92,7 @@ export function WorkspaceHeader({ experiment, tab, status, onTab, onUpdate, onRe
         <div className={`save-status ${status}`} role="status">
           {status === 'saved' ? (
             <Check size={14} />
-          ) : status === 'error' ? (
+          ) : status === 'error' || status === 'conflict' ? (
             <CircleAlert size={14} />
           ) : (
             <span className="save-dot" />
@@ -100,7 +100,7 @@ export function WorkspaceHeader({ experiment, tab, status, onTab, onUpdate, onRe
           <span>
             {status === 'saved' ? 'Saved locally' : status === 'saving' ? 'Saving…' : 'Not saved'}
           </span>
-          {status === 'error' && (
+          {(status === 'error' || status === 'conflict') && (
             <Button variant="ghost" onClick={onRetry}>
               Retry
             </Button>

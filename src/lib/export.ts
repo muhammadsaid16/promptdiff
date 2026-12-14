@@ -2,14 +2,15 @@ import type { EvaluationCriterion, Experiment, VariantData } from '@/types/exper
 import { formatDelta, getMetrics } from './metrics';
 import { calculateScores, effectiveWinner } from './scoring';
 import { similarity } from './diff';
+import { MAX_ARCHIVE_BYTES, MAX_ARCHIVE_EXPERIMENTS } from './limits';
 
-export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
+export const MAX_IMPORT_BYTES = MAX_ARCHIVE_BYTES;
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 function invalid(path: string): never {
   throw new Error(`Invalid ${path}. Check the PromptDiff JSON format and try again.`);
 }
-function string(value: unknown, path: string, max = 1_000_000): string {
+function string(value: unknown, path: string, max = MAX_ARCHIVE_BYTES): string {
   if (typeof value !== 'string' || value.length > max) return invalid(path);
   return value;
 }
@@ -78,7 +79,7 @@ export function validateExperiment(value: unknown, path = 'experiment'): Experim
 }
 export function parseImport(json: string): Experiment[] {
   if (new TextEncoder().encode(json).length > MAX_IMPORT_BYTES)
-    throw new Error('This file is over 20 MB. Import a smaller archive.');
+    throw new Error('This file is over 64 MB. Import the individual parts of your backup.');
   let value: unknown;
   try {
     value = JSON.parse(json);
@@ -90,19 +91,60 @@ export function parseImport(json: string): Experiment[] {
       throw new Error('Unsupported archive. Expected PromptDiff Studio format version 1.');
     value = value.experiments;
   }
-  if (!Array.isArray(value) || value.length < 1 || value.length > 1000)
-    throw new Error('An archive must contain between 1 and 1,000 experiments.');
+  if (!Array.isArray(value) || value.length > MAX_ARCHIVE_EXPERIMENTS)
+    throw new Error(
+      'An archive can contain at most 1,000 experiments. Import each backup part separately.',
+    );
   const experiments = value.map((e, i) => validateExperiment(e, `experiment ${i + 1}`));
   if (new Set(experiments.map((e) => e.id)).size !== experiments.length)
     throw new Error('The archive contains duplicate experiment IDs. No data was imported.');
   return experiments;
 }
 export function serializeJSON(experiments: Experiment[]): string {
-  return JSON.stringify(
-    { format: 'promptdiff-studio', version: 1, exportedAt: new Date().toISOString(), experiments },
-    null,
-    2,
-  );
+  const validated = experiments.map((e) => validateExperiment(e));
+  if (
+    validated.length > MAX_ARCHIVE_EXPERIMENTS ||
+    new Set(validated.map((e) => e.id)).size !== validated.length
+  )
+    throw new Error('Archive contains too many experiments or duplicate IDs. Export it in parts.');
+  const json = JSON.stringify({
+    format: 'promptdiff-studio',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    experiments: validated,
+  });
+  if (new TextEncoder().encode(json).length > MAX_ARCHIVE_BYTES)
+    throw new Error('This archive is over 64 MB. Export it in parts.');
+  return json;
+}
+
+/** Each generated file satisfies the exact importer contract, including UTF-8 size. */
+export function createArchiveParts(
+  experiments: Experiment[],
+  maxBytes = MAX_ARCHIVE_BYTES,
+): string[] {
+  const validated = experiments.map((e) => validateExperiment(e));
+  if (new Set(validated.map((e) => e.id)).size !== validated.length)
+    throw new Error('Duplicate experiment IDs cannot be backed up.');
+  const parts: string[] = [];
+  let group: Experiment[] = [],
+    bytes = 256;
+  for (const experiment of validated) {
+    const size = new TextEncoder().encode(JSON.stringify(experiment)).length + 1;
+    if (size + 256 > maxBytes)
+      throw new Error(
+        `"${experiment.title}" is too large for a backup part. Export its Markdown report and shorten the text before archiving.`,
+      );
+    if (bytes + size > maxBytes || group.length === MAX_ARCHIVE_EXPERIMENTS) {
+      parts.push(serializeJSON(group));
+      group = [];
+      bytes = 256;
+    }
+    group.push(experiment);
+    bytes += size;
+  }
+  if (group.length || !parts.length) parts.push(serializeJSON(group));
+  return parts;
 }
 const safe = (text: string) => text.replace(/[\\`*_{}\[\]<>#|]/gu, '\\$&').replace(/\r?\n/gu, ' ');
 function code(text: string): string {

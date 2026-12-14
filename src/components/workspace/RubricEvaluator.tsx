@@ -1,4 +1,5 @@
 'use client';
+import { MAX_TEXT_LENGTH } from '@/lib/limits';
 import { Plus, Scale, Sparkles, Trash2, Trophy } from 'lucide-react';
 import type { EvaluationCriterion, Experiment } from '@/types/experiment';
 import { calculateScores } from '@/lib/scoring';
@@ -218,6 +219,7 @@ export function RubricEvaluator({
             <label key={side}>
               <span className="title-4">Variant {side} notes</span>
               <textarea
+                maxLength={MAX_TEXT_LENGTH}
                 value={experiment[key].notes ?? ''}
                 onChange={(e) => onUpdate({ [key]: { ...experiment[key], notes: e.target.value } })}
                 placeholder="What did you notice? Capture context for your verdict."

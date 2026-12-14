@@ -14,13 +14,17 @@ import {
 } from 'lucide-react';
 import { db, resetDemoData, seedIfEmpty } from '@/lib/db';
 import { createExperiment, type TemplateId } from '@/lib/templates';
-import { MAX_IMPORT_BYTES, parseImport, serializeJSON } from '@/lib/export';
+import { MAX_IMPORT_BYTES, parseImport, createArchiveParts } from '@/lib/export';
 import { downloadFile } from '@/lib/browser';
+import { includeUnsavedDrafts, restoreDraftSessions, findUnsavedExperiment } from '@/lib/drafts';
+import { useDraftSummaries } from '@/hooks/useExperiment';
 import { enqueueWrite, waitForWrites } from '@/lib/persistence';
 import { ExperimentSidebar } from './sidebar/ExperimentSidebar';
 import { TemplateModal } from './sidebar/TemplateModal';
 import { ExperimentWorkspace } from './workspace/ExperimentWorkspace';
 import { Button } from './ui/Button';
+import { StoragePanel } from './ui/StoragePanel';
+import { ArchiveDownloads } from './ui/ArchiveDownloads';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 
 export function Studio() {
@@ -39,7 +43,27 @@ export function Studio() {
     { data: [], failed: false },
   );
   const experiments = live.data;
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const drafts = useDraftSummaries();
+  useEffect(() => {
+    restoreDraftSessions(experiments);
+  }, [experiments]);
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    try {
+      return typeof window === 'undefined' ? null : sessionStorage.getItem('promptdiff:selection');
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (!selectedId && experiments[0]) setSelectedId(experiments[0].id);
+    if (selectedId) {
+      try {
+        sessionStorage.setItem('promptdiff:selection', selectedId);
+      } catch {
+        /* Selection can remain in memory. */
+      }
+    }
+  }, [experiments, selectedId]);
   const [search, setSearch] = useState(''),
     [tag, setTag] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false),
@@ -48,6 +72,8 @@ export function Studio() {
     [resetOpen, setResetOpen] = useState(false),
     [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; error: boolean; id: number } | null>(null);
+  const [storageOpen, setStorageOpen] = useState(false);
+  const [backupParts, setBackupParts] = useState<string[] | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const notify = useCallback(
     (message: string, error = false) => setToast({ message, error, id: Date.now() }),
@@ -82,7 +108,10 @@ export function Studio() {
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
   }, []);
-  const active = experiments.find((e) => e.id === selectedId) ?? experiments[0];
+  const active =
+    experiments.find((e) => e.id === selectedId) ??
+    findUnsavedExperiment(selectedId) ??
+    experiments[0];
   async function create(template: TemplateId = 'blank') {
     try {
       const experiment = createExperiment(template);
@@ -100,17 +129,21 @@ export function Studio() {
   async function importFile(file: File) {
     try {
       if (file.size > MAX_IMPORT_BYTES)
-        throw new Error('This file is over 20 MB. Choose a smaller archive.');
+        throw new Error('This file is over 64 MB. Import each backup part separately.');
       const imported = parseImport(await file.text());
-      const ids = new Set(await db.experiments.toCollection().primaryKeys());
-      const copies = imported.map((e) => ({
-        ...e,
-        id: ids.has(e.id) ? crypto.randomUUID() : e.id,
-      }));
-      await enqueueWrite(() =>
-        db.transaction('rw', db.experiments, () => db.experiments.bulkAdd(copies)),
+      const copies = await enqueueWrite(() =>
+        db.transaction('rw', db.experiments, async () => {
+          const ids = new Set(await db.experiments.toCollection().primaryKeys());
+          const records = imported.map((e) => ({
+            ...e,
+            id: ids.has(e.id) ? crypto.randomUUID() : e.id,
+            revision: crypto.randomUUID(),
+          }));
+          await db.experiments.bulkAdd(records);
+          return records;
+        }),
       );
-      setSelectedId(copies[0].id);
+      if (copies[0]) setSelectedId(copies[0].id);
       setSidebarOpen(false);
       setSearch('');
       setTag(null);
@@ -120,6 +153,28 @@ export function Studio() {
     } catch (error) {
       notify(error instanceof Error ? error.message : 'Import failed. No data was changed.', true);
     }
+  }
+  function exportAll() {
+    void waitForWrites()
+      .then(() => db.experiments.toArray())
+      .then((all) => {
+        const records = includeUnsavedDrafts(all),
+          parts = createArchiveParts(records);
+        if (parts.length === 1)
+          downloadFile(parts[0], 'promptdiff-archive.json', 'application/json');
+        else setBackupParts(parts);
+        notify(
+          `Exported ${records.length} experiments${parts.length > 1 ? ` in ${parts.length} backup files. Allow multiple downloads to save every part.` : ''}`,
+        );
+      })
+      .catch((error) =>
+        notify(
+          error instanceof Error
+            ? error.message
+            : 'Export failed. Browser storage could not be read.',
+          true,
+        ),
+      );
   }
   function toggleSidebar() {
     if (window.matchMedia('(min-width: 1024px)').matches) setDesktopCollapsed((v) => !v);
@@ -145,15 +200,7 @@ export function Studio() {
         }}
         onTemplates={() => setTemplateOpen(true)}
         onToggle={toggleSidebar}
-        onExport={() => {
-          void waitForWrites()
-            .then(() => db.experiments.toArray())
-            .then((all) => {
-              downloadFile(serializeJSON(all), 'promptdiff-archive.json', 'application/json');
-              notify(`Exported ${all.length} experiments`);
-            })
-            .catch(() => notify('Export failed. Browser storage could not be read.', true));
-        }}
+        onExport={exportAll}
         onImport={(file) => {
           void importFile(file);
         }}
@@ -178,10 +225,14 @@ export function Studio() {
             <span>Experiments</span>
           </div>
           <div className="topbar-right">
-            <span className="privacy-badge">
+            <button
+              className="privacy-badge storage-button"
+              aria-label="Storage and backups"
+              onClick={() => setStorageOpen(true)}
+            >
               <ShieldCheck size={14} />
               100% local
-            </span>
+            </button>
             <Button
               variant="ghost"
               className="shortcuts-button"
@@ -193,6 +244,18 @@ export function Studio() {
             </Button>
           </div>
         </header>
+        {drafts.some((d) => d.id !== active?.id && d.status !== 'saving') && (
+          <div className="draft-shelf">
+            <span>Unsaved drafts are kept in this tab:</span>
+            {drafts
+              .filter((d) => d.id !== active?.id && d.status !== 'saving')
+              .map((d) => (
+                <Button key={d.id} onClick={() => setSelectedId(d.id)}>
+                  {d.title || 'Untitled experiment'}
+                </Button>
+              ))}
+          </div>
+        )}
         <main id="main-content">
           {storageError || live.failed ? (
             <div className="storage-error">
@@ -216,7 +279,12 @@ export function Studio() {
               <div className="skeleton skeleton-editors" />
             </div>
           ) : (
-            <ExperimentWorkspace key={active.id} initial={active} notify={notify} />
+            <ExperimentWorkspace
+              key={active.id}
+              initial={active}
+              notify={notify}
+              onSelect={setSelectedId}
+            />
           )}
         </main>
         <footer className="app-footer">
@@ -227,6 +295,8 @@ export function Studio() {
           <span>Small changes. Better prompts.</span>
         </footer>
       </div>
+      {storageOpen && <StoragePanel onClose={() => setStorageOpen(false)} onExport={exportAll} />}
+      {backupParts && <ArchiveDownloads parts={backupParts} onClose={() => setBackupParts(null)} />}
       {templateOpen && (
         <TemplateModal
           onSelect={(id) => {

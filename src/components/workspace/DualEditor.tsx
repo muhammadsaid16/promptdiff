@@ -1,4 +1,5 @@
 'use client';
+import { MAX_TEXT_LENGTH } from '@/lib/limits';
 import { useRef, useState, type UIEvent } from 'react';
 import { ArrowLeftRight, Copy, Eraser, GripHorizontal } from 'lucide-react';
 import type { ComparisonTarget, Experiment, VariantData } from '@/types/experiment';
@@ -102,6 +103,7 @@ export function DualEditor({ experiment, target, onVariant, onSwap, notify, onCl
                   </pre>
                 </div>
                 <textarea
+                  maxLength={MAX_TEXT_LENGTH}
                   ref={(el) => {
                     editors.current[index] = el;
                   }}
@@ -119,7 +121,9 @@ export function DualEditor({ experiment, target, onVariant, onSwap, notify, onCl
                 />
               </div>
               <div className="editor-footer">
-                <span>Plain text</span>
+                <span title="New text is limited to 1,000,000 characters per field">
+                  Plain text · {metrics.characters.toLocaleString()} / 1,000,000 chars
+                </span>
                 <span>
                   {metrics.words} words<span className="footer-separator">·</span>~{metrics.tokens}{' '}
                   tokens

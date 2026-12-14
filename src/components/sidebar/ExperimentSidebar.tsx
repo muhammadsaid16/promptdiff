@@ -182,7 +182,7 @@ export function ExperimentSidebar(props: Props) {
             <HardDrive size={16} />
             <div>
               <strong>Your workspace. Your device.</strong>
-              <span>Stored locally. Never uploaded.</span>
+              <span>No cloud backup. Export regularly.</span>
             </div>
           </div>
           <div className="utility-buttons">
