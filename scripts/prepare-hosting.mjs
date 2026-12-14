@@ -26,14 +26,19 @@ for (const file of files) {
 if (!files.length || !scripts.length)
   throw new Error('No exported HTML scripts found. Build the Next.js static export first.');
 const headers = securityHeaders(scripts);
+for (const [name, value] of Object.entries(headers)) {
+  if (`  ${name}: ${value}`.length > 2000)
+    throw new Error(`Header ${name} exceeds Cloudflare's 2,000-character line limit.`);
+}
 const pairs = Object.entries(headers).map(([key, value]) => ({ key, value }));
 const immutable = 'public, max-age=31536000, immutable';
 await Promise.all([
+  writeFile('out/.assetsignore', 'serve.json\nsecurity-headers.caddy\n'),
   writeFile(
     'out/_headers',
     `/*\n${Object.entries(headers)
       .map(([key, value]) => `  ${key}: ${value}`)
-      .join('\n')}\n\n/_next/static/*\n  Cache-Control: ${immutable}\n`,
+      .join('\n')}\n\n/_next/static/*\n  ! Cache-Control\n  Cache-Control: ${immutable}\n`,
   ),
   writeFile(
     'out/serve.json',

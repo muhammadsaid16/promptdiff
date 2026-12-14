@@ -22,7 +22,7 @@ npm start
 npm run test:e2e
 ```
 
-`npm start` serves the production `out/` directory. The browser suite runs Chromium, Firefox, and WebKit; install them with `npx playwright install --with-deps chromium firefox webkit` if unavailable. The app can also be hosted on any static HTTP server. Serve it over localhost or HTTPS for clipboard and UUID APIs; opening `index.html` directly is unsupported.
+`npm start` serves the production `out/` directory for a quick local check. Browser tests use temporary HTTPS (OpenSSL required) so all engines exercise the production CSP unchanged. The browser suite runs Chromium, Firefox, and WebKit; install them with `npx playwright install --with-deps chromium firefox webkit` if unavailable. Deploy the generated `out/` directory over HTTPS; `wrangler.jsonc` configures Cloudflare Workers Static Assets. Serve it over localhost or HTTPS for clipboard and UUID APIs; opening `index.html` directly is unsupported.
 
 ## Workspace
 
@@ -77,5 +77,7 @@ Compatible edits to different fields merge automatically across tabs. Concurrent
 ## Production release
 
 Run `npm run check`, `npm run build`, and `npm run test:e2e` before release. CI also audits dependencies and produces a static release artifact. The production build generates CSP hashes and response-header configuration for the bundled production server, compatible static hosts, and Caddy. Keep the generated headers with their matching build.
+
+Cloudflare Workers is ready for deployment with `npx wrangler login` followed by the release checks and `npx wrangler deploy`. `npm run deploy:check` validates the Worker package without credentials. The manual GitHub deployment workflow deploys only its passing release artifact. A live hostname is assigned by the Cloudflare account at deployment.
 
 See [deployment/README.md](deployment/README.md) for HTTPS hosting, a stable production origin, caching rules, CI, Docker/Caddy setup, and rollback limits. Git and CI configuration are local until you add a remote and push; public DNS, TLS, and deployment-account settings must be verified on the real host.

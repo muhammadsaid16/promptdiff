@@ -12,7 +12,7 @@ test('seeds two experiments, saves edits across reloads and searches their conte
   page.on('pageerror', (error) => errors.push(error.message));
   const network: string[] = [];
   page.on('request', (request) => {
-    if (!request.url().startsWith('http://127.0.0.1:4173')) network.push(request.url());
+    if (!request.url().startsWith('https://127.0.0.1:4173')) network.push(request.url());
   });
   await ready(page);
   await expect(
@@ -173,7 +173,9 @@ test('shows a useful storage error instead of crashing when IndexedDB is blocked
   page,
 }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(window, 'indexedDB', { value: undefined });
+    IDBFactory.prototype.open = () => {
+      throw new DOMException('IndexedDB access denied', 'SecurityError');
+    };
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Local storage is unavailable' })).toBeVisible();

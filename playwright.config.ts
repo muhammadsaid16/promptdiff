@@ -4,7 +4,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   workers: 2,
-  use: { baseURL: 'http://127.0.0.1:4173', trace: 'retain-on-failure' },
+  use: { baseURL: 'https://127.0.0.1:4173', ignoreHTTPSErrors: true, trace: 'retain-on-failure' },
   projects: [
     {
       name: 'chromium',
@@ -29,8 +29,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm start -- --listen 4173',
-    url: 'http://127.0.0.1:4173',
+    command: 'node scripts/test-server.mjs',
+    url: 'https://127.0.0.1:4173',
+    ignoreHTTPSErrors: true,
     reuseExistingServer: false,
     timeout: 30000,
   },
