@@ -25,15 +25,15 @@
     "dexie-react-hooks": "^4.2.0",
     "diff": "^9.0.0",
     "lucide-react": "^0.577.0",
-    "motion": "^15.0.2",
-    "next": "16.5.1",
+    "motion": "^15.0.3",
+    "next": "16.5.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.58.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.2.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
@@ -44,7 +44,7 @@
     "tailwindcss": "^4.2.0",
     "typescript": "^5.9.3",
     "vitest": "^4.0.0",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.176.0"
   },
   "engines": {
     "node": ">=24"
